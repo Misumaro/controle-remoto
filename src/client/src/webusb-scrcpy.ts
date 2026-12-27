@@ -275,6 +275,10 @@ export class WebUsbScrcpyClient {
     const scidHex = (scidBytes[0] & 0x7fffffff).toString(16).padStart(8, '0');
     const socketAddr = `localabstract:scrcpy_${scidHex}`;
 
+    const safeMaxSize = Math.max(0, Math.min(2400, Math.trunc(Number(config.maxSize) || 1080)));
+    const safeMaxFps = Math.max(15, Math.min(120, Math.trunc(Number(config.maxFps) || 60)));
+    const safeBitRate = Math.max(1_000_000, Math.min(24_000_000, Math.trunc(Number(config.bitRate) || 8_000_000)));
+
     const args = [
       `CLASSPATH=${REMOTE_SERVER_PATH}`,
       'app_process',
@@ -292,9 +296,9 @@ export class WebUsbScrcpyClient {
       'send_frame_meta=true',
       'send_dummy_byte=true',
       'cleanup=false',
-      `max_size=${config.maxSize}`,
-      `max_fps=${config.maxFps}`,
-      `video_bit_rate=${config.bitRate}`,
+      `max_size=${safeMaxSize}`,
+      `max_fps=${safeMaxFps}`,
+      `video_bit_rate=${safeBitRate}`,
       `stay_awake=${config.stayAwake ? 'true' : 'false'}`,
     ];
 

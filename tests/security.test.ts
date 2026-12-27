@@ -112,8 +112,24 @@ describe('Security Hardening', () => {
     expect(safeErr).not.toContain('/usr/local');
     expect(safeErr).not.toContain('adb');
 
-    expect(sanitizeUploadFileName('../../secret/foto final (1).jpg')).toBe('foto final _1_.jpg');
+    expect(sanitizeUploadFileName('../../secret/foto final (1).jpg')).toBe('foto_final__1_.jpg');
     expect(sanitizeUploadFileName('...hidden.txt')).toBe('hidden.txt');
+  });
+
+  it('enforces strict brute-force lockout on LAN PIN unlock (429 after 5 attempts)', async () => {
+    let lockedOut = false;
+    for (let i = 0; i < 6; i++) {
+      const res = await fetch(`${baseUrl}/api/auth/unlock`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pin: '999999' }),
+      });
+      if (res.status === 429) {
+        lockedOut = true;
+        break;
+      }
+    }
+    expect(lockedOut).toBe(true);
   });
 
   it('enforces rate limiting on sensitive endpoints (429 after burst)', async () => {

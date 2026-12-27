@@ -125,7 +125,7 @@ export function securityHeadersMiddleware(_req: Request, res: Response, next: Ne
   res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('Referrer-Policy', 'no-referrer');
   res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
-  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=()');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=(), usb=(self)');
   next();
 }
 
@@ -194,6 +194,8 @@ export function timingSafeEqualStr(a: string, b: string): boolean {
  * Gerenciador de sessão HttpOnly + proteção CSRF (double-submit / token de sessão)
  * + verificação de Origin em WebSockets (anti-CSWSH).
  */
+const SESSION_TTL_MS = 12 * 60 * 60 * 1000; // 12 horas
+
 export class SessionGuard {
   public readonly lanPin: string;
   private readonly sessionTokens = new Map<string, { csrfToken: string; createdAt: number }>();
@@ -202,7 +204,7 @@ export class SessionGuard {
     this.lanPin = process.env.ACCESS_PIN?.trim() || String(crypto.randomInt(100000, 999999));
   }
 
-  issueSession(res: Response): { csrfToken: string } {
+  issueSession(res: Response, isHttps = false): { csrfToken: string } {
     const sid = crypto.randomBytes(24).toString('base64url');
     const csrfToken = crypto.randomBytes(24).toString('base64url');
     this.sessionTokens.set(sid, { csrfToken, createdAt: Date.now() });
@@ -213,9 +215,10 @@ export class SessionGuard {
       if (oldest) this.sessionTokens.delete(oldest);
     }
 
+    const secureFlag = isHttps ? '; Secure' : '';
     res.setHeader(
       'Set-Cookie',
-      `cr_sid=${encodeURIComponent(sid)}; HttpOnly; SameSite=Strict; Path=/; Max-Age=43200`
+      `cr_sid=${encodeURIComponent(sid)}; HttpOnly; SameSite=Strict${secureFlag}; Path=/; Max-Age=43200`
     );
     return { csrfToken };
   }
@@ -226,6 +229,10 @@ export class SessionGuard {
     if (!sid) return null;
     const entry = this.sessionTokens.get(sid);
     if (!entry) return null;
+    if (Date.now() - entry.createdAt > SESSION_TTL_MS) {
+      this.sessionTokens.delete(sid);
+      return null;
+    }
     return { sid, csrfToken: entry.csrfToken };
   }
 

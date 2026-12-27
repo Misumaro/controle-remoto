@@ -231,7 +231,8 @@ export async function takeScreenshot(serial: string): Promise<Buffer> {
 }
 
 export function sanitizeUploadFileName(rawName: string): string {
-  const base = path.basename(rawName).replace(/[^A-Za-z0-9._ -]/g, '_').trim();
+  // Remove qualquer caractere especial e espaços para evitar word-splitting no shell remoto do Android
+  const base = path.basename(rawName).replace(/[^A-Za-z0-9._-]/g, '_').trim();
   const clean = base.replace(/^\.+/, '');
   return clean.slice(0, 120) || `arquivo-${Date.now()}.bin`;
 }

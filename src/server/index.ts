@@ -61,7 +61,13 @@ export function createAppServer() {
   const sensitiveLimiter = createRateLimiter({
     windowMs: 60_000,
     max: 15,
-    message: 'Muitas tentativas de pareamento/autenticação. Aguarde 1 minuto.',
+    message: 'Muitas tentativas de pareamento. Aguarde 1 minuto.',
+  });
+
+  const pinUnlockLimiter = createRateLimiter({
+    windowMs: 5 * 60_000,
+    max: 5,
+    message: 'Muitas tentativas de PIN incorreto. Aguarde 5 minutos.',
   });
 
   const screenshotLimiter = createRateLimiter({
@@ -102,7 +108,8 @@ export function createAppServer() {
     }
 
     if (isLoopbackAddress(req.socket.remoteAddress)) {
-      const { csrfToken } = guard.issueSession(res);
+      const isHttps = req.secure || req.header('x-forwarded-proto') === 'https';
+      const { csrfToken } = guard.issueSession(res, isHttps);
       res.json({ authenticated: true, csrfToken, isLocal: true });
       return;
     }
@@ -110,13 +117,14 @@ export function createAppServer() {
     res.json({ authenticated: false, requiresPin: true, isLocal: false });
   });
 
-  app.post('/api/auth/unlock', sensitiveLimiter, (req, res) => {
+  app.post('/api/auth/unlock', pinUnlockLimiter, (req, res) => {
     const pin = typeof req.body?.pin === 'string' ? req.body.pin.trim() : '';
     if (!pin || !timingSafeEqualStr(pin, guard.lanPin)) {
       res.status(401).json({ error: 'PIN de acesso incorreto.' });
       return;
     }
-    const { csrfToken } = guard.issueSession(res);
+    const isHttps = req.secure || req.header('x-forwarded-proto') === 'https';
+    const { csrfToken } = guard.issueSession(res, isHttps);
     res.json({ authenticated: true, csrfToken });
   });
 
