@@ -1,8 +1,58 @@
 # Controle remoto
 
+![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178C6?style=flat-square&logo=typescript&logoColor=white)
+![Node.js](https://img.shields.io/badge/Node.js-%3E%3D20-339933?style=flat-square&logo=nodedotjs&logoColor=white)
+![Android](https://img.shields.io/badge/Android-7%20a%2017-3DDC84?style=flat-square&logo=android&logoColor=white)
+![WebCodecs](https://img.shields.io/badge/WebCodecs-H.264%20GPU-E86A2C?style=flat-square)
+![License](https://img.shields.io/badge/License-MIT-181816?style=flat-square)
+
 Aplicação web local de **baixa latência** para espelhamento e controle total de aparelhos **Android (7 a 17)** diretamente pelo navegador — sem instalar aplicativo no celular e sem depender de internet.
 
 Construída com **Node.js**, **TypeScript**, **WebSockets binários**, **WebCodecs (H.264 por GPU)**, **Web Audio API (PCM 48 kHz estéreo)** e **`scrcpy-server v5.1`**.
+
+---
+
+## Prévia da interface
+
+### Controle ao vivo do aparelho
+![Interface de controle ao vivo](docs/preview-controle.jpg)
+
+### Pareamento por QR Code e painel lateral
+![Tela de pareamento por QR Code](docs/preview-pareamento.png)
+
+---
+
+## Mapa mental do projeto
+
+```mermaid
+mindmap
+  root((Controle remoto))
+    Conexão
+      QR Code Wi-Fi (mDNS)
+      Código de 6 dígitos automático
+      Cabo USB-C plug-and-play
+      100% Offline (LAN / Hotspot / USB)
+    Vídeo e Áudio
+      H.264 Hardware Encoder
+      WebCodecs GPU (120 / 60 fps)
+      PCM 48 kHz Estéreo (Web Audio)
+      audio_dup (PC + Celular ou só PC)
+    Controle
+      Mouse, arraste e scroll
+      Zoom com pinça (Ctrl + arrastar)
+      Teclado físico com acentos
+      Modo tela física apagada
+    Transferência
+      Área de transferência (Ctrl+C / Ctrl+V)
+      Upload Drag & Drop (PC -> Download)
+      Download de arquivos (Download e Câmera)
+    Segurança
+      Cookie HttpOnly SameSite=Strict
+      PIN de 6 dígitos na rede local
+      CSRF + Anti-CSWSH (Origin)
+      CSP estrita + Rate Limiting
+      Remoção segura e revogação ADB
+```
 
 ---
 
@@ -22,19 +72,32 @@ Construída com **Node.js**, **TypeScript**, **WebSockets binários**, **WebCode
 
 ## Arquitetura
 
-```text
-+-----------------------------------+           WebSocket Binário            +----------------------------------+
-|     Navegador (Chrome / Edge)     | <=== H.264 + PCM 48kHz + Controle ===> |   Servidor Node.js (Express)     |
-|  - WebCodecs VideoDecoder (GPU)   |                                        |  - Hardening (CSP, CSRF, PIN)    |
-|  - Web Audio PCM Player           | <======= REST API (HTTPS/HTTP) ======> |  - mDNS Pairing + File Transfer  |
-+-----------------------------------+                                        +----------------+-----------------+
-                                                                                              |
-                                                                              ADB TLS (Wi-Fi) | ou Cabo USB-C
-                                                                                              v
-                                                                             +----------------------------------+
-                                                                             |        Aparelho Android          |
-                                                                             |   scrcpy-server v5.1 (H.264 HW)  |
-                                                                             +----------------------------------+
+```mermaid
+flowchart LR
+  subgraph Browser["Navegador (Chrome / Edge / Brave)"]
+    UI["Interface Industrial\n(HTML + CSS + TS)"]
+    DEC["WebCodecs VideoDecoder\n(H.264 via GPU)"]
+    AUD["Web Audio API\n(PCM 48 kHz Estéreo)"]
+  end
+
+  subgraph Server["Servidor Local (Node.js + Express)"]
+    SEC["Camada de Segurança\n(CSP, CSRF, PIN, Rate Limit)"]
+    MDNS["Pareamento QR + mDNS\n(adb mdns + Bonjour)"]
+    BRIDGE["Bridge scrcpy v5.1\n(Video + Audio + Control)"]
+  end
+
+  subgraph Phone["Aparelho Android (7 a 17)"]
+    SCRCPY["scrcpy-server v5.1\n(H.264 HW + Audio + Input)"]
+  end
+
+  UI <-->|"REST API (HttpOnly + CSRF)"| SEC
+  DEC <-->|"WebSocket Binário"| BRIDGE
+  AUD <-->|"WebSocket Binário"| BRIDGE
+  UI -->|"Toque / Teclado / Arquivos"| BRIDGE
+  SEC --- MDNS
+  SEC --- BRIDGE
+  MDNS <-->|"ADB TLS Pairing"| Phone
+  BRIDGE <-->|"ADB Wi-Fi TLS ou USB-C"| SCRCPY
 ```
 
 ---
