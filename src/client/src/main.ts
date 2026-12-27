@@ -185,17 +185,24 @@ async function apiFetch(input: string, init: RequestInit = {}): Promise<Response
 }
 
 async function ensureSession(): Promise<boolean> {
-  const res = await fetch('/api/auth/session', { credentials: 'same-origin' });
-  const data = (await res.json()) as { authenticated: boolean; csrfToken?: string; requiresPin?: boolean };
-  if (data.authenticated && data.csrfToken) {
-    csrfToken = data.csrfToken;
-    return true;
+  try {
+    const res = await fetch('/api/auth/session', { credentials: 'same-origin' });
+    if (!res.ok) return false;
+    const ct = res.headers.get('content-type') ?? '';
+    if (!ct.includes('application/json')) return false;
+    const data = (await res.json()) as { authenticated: boolean; csrfToken?: string; requiresPin?: boolean };
+    if (data.authenticated && data.csrfToken) {
+      csrfToken = data.csrfToken;
+      return true;
+    }
+    if (data.requiresPin && typeof pinDialog.showModal === 'function') {
+      pinDialog.showModal();
+      inputLanPin.focus();
+    }
+    return false;
+  } catch {
+    return false;
   }
-  if (data.requiresPin && typeof pinDialog.showModal === 'function') {
-    pinDialog.showModal();
-    inputLanPin.focus();
-  }
-  return false;
 }
 
 pinForm.addEventListener('submit', async (e) => {
@@ -226,6 +233,10 @@ pinForm.addEventListener('submit', async (e) => {
 async function checkHealth(): Promise<void> {
   try {
     const res = await fetch('/api/health');
+    const ct = res.headers.get('content-type') ?? '';
+    if (!res.ok || !ct.includes('application/json')) {
+      throw new Error('Backend local ausente');
+    }
     const data = await res.json();
     if (data.adbReady && data.serverReady) {
       healthBadge.title = `ADB + scrcpy v${data.scrcpyVersion} prontos`;
@@ -239,10 +250,20 @@ async function checkHealth(): Promise<void> {
       healthWarnText.classList.remove('hidden');
     }
   } catch {
-    healthBadge.title = 'Servidor offline';
+    const isRemoteHost = location.hostname !== 'localhost' && location.hostname !== '127.0.0.1';
+    healthBadge.title = isRemoteHost
+      ? 'Modo demonstração na nuvem: execute localmente (npm start) para conectar via ADB/USB/Wi-Fi.'
+      : 'Servidor local offline';
     healthBadge.className = 'health-dot warn';
-    healthWarnText.textContent = 'Offline';
+    healthWarnText.textContent = isRemoteHost ? 'Modo preview (rode local p/ ADB)' : 'Offline';
     healthWarnText.classList.remove('hidden');
+    if (isRemoteHost) {
+      qrLoading.textContent = 'Modo preview (sem ADB na nuvem)';
+      setQrStatus(
+        'Esta URL exibe apenas a interface. Para conectar e controlar seu Android via Wi-Fi ou USB, rode "npm start" no seu PC e abra http://localhost:3000.',
+        ''
+      );
+    }
   }
 }
 
