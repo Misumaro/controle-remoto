@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Controle remoto</title>
+    <link rel="stylesheet" href="/src/styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <div class="topbar-left">
+          <div class="brand">
+            <span id="healthBadge" class="health-dot" role="status" aria-live="polite" title="Verificando ADB..."></span>
+            <span class="brand-wordmark">Controle remoto</span>
+            <span id="brandSlash" class="brand-slash hidden" aria-hidden="true">/</span>
+            <span id="brandContext" class="brand-context hidden"></span>
+            <span id="healthWarnText" class="health-warn-text hidden"></span>
+          </div>
+        </div>
+
+        <div class="topbar-center">
+          <div id="streamTelemetry" class="telemetry-strip hidden" aria-live="off">
+            <span id="telemetryText">60 fps · 1080p · 48 kHz</span>
+          </div>
+        </div>
+
+        <div class="topbar-right">
+          <button id="btnShortcuts" class="icon-btn" type="button" aria-label="Atalhos de teclado e mouse" title="Atalhos">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="9.5"></circle>
+              <path d="M9.2 9.2a2.8 2.8 0 0 1 5.4 1c0 1.8-2.6 2.5-2.6 2.5"></path>
+              <line x1="12" y1="16.8" x2="12.01" y2="16.8"></line>
+            </svg>
+          </button>
+          <button id="btnThemeToggle" class="icon-btn" type="button" aria-label="Alternar tema escuro e claro" title="Alternar tema">
+            <svg id="iconSun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="4.5"></circle>
+              <line x1="12" y1="2" x2="12" y2="4"></line>
+              <line x1="12" y1="20" x2="12" y2="22"></line>
+              <line x1="4.93" y1="4.93" x2="6.34" y2="6.34"></line>
+              <line x1="17.66" y1="17.66" x2="19.07" y2="19.07"></line>
+              <line x1="2" y1="12" x2="4" y2="12"></line>
+              <line x1="20" y1="12" x2="22" y2="12"></line>
+              <line x1="4.93" y1="19.07" x2="6.34" y2="17.66"></line>
+              <line x1="17.66" y1="6.34" x2="19.07" y2="4.93"></line>
+            </svg>
+            <svg id="iconMoon" class="hidden" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+            </svg>
+          </button>
+          <button id="btnToggleSidebar" class="icon-btn" type="button" aria-label="Recolher ou expandir painel lateral" aria-expanded="true" title="Painel lateral">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="4" width="18" height="16" rx="2"></rect>
+              <line x1="15" y1="4" x2="15" y2="20"></line>
+            </svg>
+          </button>
+          <button id="btnDisconnect" class="btn btn-outline btn-sm-h hidden" type="button">Encerrar</button>
+        </div>
+      </header>
+
+      <main class="workspace" id="workspace">
+        <!-- Palco principal -->
+        <section class="stage" aria-label="Área principal de conexão e espelhamento">
+          <!-- Tela de pareamento / conexão -->
+          <div id="connectView" class="connect-panel">
+            <!-- Banner instantâneo quando o celular anuncia pareamento por código -->
+            <div id="instantPairBanner" class="instant-pair hidden" role="region" aria-label="Pareamento instantâneo detectado">
+              <div>
+                <p class="instant-pair-title">Aparelho pronto para parear</p>
+                <p id="instantPairHost" class="mono-meta">Detectado na rede Wi-Fi</p>
+              </div>
+              <div class="instant-pair-controls">
+                <label class="sr-only" for="inputInstantCode">Código de pareamento de 6 dígitos</label>
+                <input
+                  id="inputInstantCode"
+                  class="input input-code"
+                  type="text"
+                  inputmode="numeric"
+                  autocomplete="one-time-code"
+                  maxlength="6"
+                  placeholder="000000"
+                />
+                <button id="btnInstantPair" class="btn btn-primary btn-md" type="button">Parear e abrir</button>
+              </div>
+              <p id="instantPairError" class="inline-error hidden" role="alert"></p>
+            </div>
+
+            <div class="connect-header">
+              <div>
+                <h2>Conectar aparelho</h2>
+                <p class="muted-copy">Pareie via Depuração por Wi-Fi ou conecte o cabo USB-C.</p>
+              </div>
+              <div class="segmented" role="tablist" aria-label="Métodos de conexão">
+                <button
+                  id="tabBtnQr"
+                  class="seg-btn active"
+                  role="tab"
+                  type="button"
+                  aria-selected="true"
+                  aria-controls="tabQr"
+                  data-tab="qr"
+                >
+                  QR Code
+                </button>
+                <button
+                  id="tabBtnManual"
+                  class="seg-btn"
+                  role="tab"
+                  type="button"
+                  aria-selected="false"
+                  aria-controls="tabManual"
+                  data-tab="manual"
+                >
+                  Código / IP
+                </button>
+              </div>
+            </div>
+
+            <!-- Painel QR -->
+            <div id="tabQr" class="tab-panel active" role="tabpanel" aria-labelledby="tabBtnQr">
+              <div class="qr-layout">
+                <div class="qr-col">
+                  <div class="qr-frame">
+                    <img id="qrImage" alt="QR Code para pareamento via Depuração por Wi-Fi" />
+                    <div id="qrLoading" class="qr-skeleton" aria-busy="true">Gerando QR Code...</div>
+                  </div>
+                  <button id="btnRefreshQr" class="btn btn-outline btn-md btn-full" type="button">
+                    Gerar novo código
+                  </button>
+                </div>
+
+                <div class="steps-col">
+                  <ol class="step-list">
+                    <li>
+                      <span class="step-idx" aria-hidden="true">01</span>
+                      <div>
+                        <strong>Abra Depuração por Wi-Fi</strong>
+                        <p>No celular: Configurações → Opções do desenvolvedor → toque no texto Depuração por Wi-Fi.</p>
+                      </div>
+                    </li>
+                    <li>
+                      <span class="step-idx" aria-hidden="true">02</span>
+                      <div>
+                        <strong>Use o leitor interno do Android</strong>
+                        <p>Toque em Parear dispositivo com código QR. Evite a câmera comum, que tenta conectar como Wi-Fi.</p>
+                      </div>
+                    </li>
+                    <li>
+                      <span class="step-idx" aria-hidden="true">03</span>
+                      <div>
+                        <strong>Escaneie o código ao lado</strong>
+                        <p>O pareamento conclui automaticamente na rede local.</p>
+                      </div>
+                    </li>
+                  </ol>
+                  <div id="qrStatus" class="status-line" role="status" aria-live="polite">
+                    Aguardando leitura do QR Code...
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Painel Manual -->
+            <div id="tabManual" class="tab-panel" role="tabpanel" aria-labelledby="tabBtnManual">
+              <div class="manual-grid">
+                <div class="manual-col">
+                  <h3>Parear com código de 6 dígitos</h3>
+                  <p class="muted-copy">Em Depuração por Wi-Fi → Parear dispositivo com código de pareamento.</p>
+                  <div class="field">
+                    <label for="inputPairHost">IP e porta de pareamento</label>
+                    <input id="inputPairHost" class="input mono-input" type="text" placeholder="192.168.0.10:37451" />
+                  </div>
+                  <div class="field">
+                    <label for="inputPairCode">Código de 6 dígitos</label>
+                    <input id="inputPairCode" class="input mono-input" type="text" inputmode="numeric" maxlength="6" placeholder="482910" />
+                  </div>
+                  <button id="btnManualPair" class="btn btn-primary btn-md btn-full" type="button">Parear e conectar</button>
+                </div>
+
+                <div class="manual-col">
+                  <h3>Conectar aparelho já pareado</h3>
+                  <p class="muted-copy">Informe o endereço IP e a porta principal exibidos em Depuração por Wi-Fi.</p>
+                  <div class="field">
+                    <label for="inputConnectHost">IP e porta de conexão</label>
+                    <input id="inputConnectHost" class="input mono-input" type="text" placeholder="192.168.0.10:41235" />
+                  </div>
+                  <button id="btnManualConnect" class="btn btn-outline btn-md btn-full" type="button">Conectar agora</button>
+                </div>
+              </div>
+              <div id="manualStatus" class="status-line hidden" role="status" aria-live="polite"></div>
+            </div>
+          </div>
+
+          <!-- Palco ao vivo do aparelho -->
+          <div id="playerView" class="player-stage hidden">
+            <div class="phone-chassis" id="phoneFrame">
+              <span class="chassis-btn-vol" aria-hidden="true"></span>
+              <span class="chassis-btn-pwr" aria-hidden="true"></span>
+              <canvas id="screenCanvas" tabindex="0" aria-label="Tela ao vivo do celular — clique para interagir, segure Ctrl e arraste para zoom"></canvas>
+              <div id="dropOverlay" class="drop-overlay hidden" aria-hidden="true">
+                <p>Solte o arquivo para enviar à pasta Download</p>
+              </div>
+              <div id="uploadToast" class="upload-toast hidden" role="status" aria-live="polite"></div>
+              <div id="playerOverlay" class="player-overlay hidden" role="status" aria-live="polite">
+                <div class="spinner" aria-hidden="true"></div>
+                <p id="playerOverlayText">Conectando ao aparelho...</p>
+              </div>
+            </div>
+
+            <!-- Barra inferior flutuante de hardware (ícones monocromáticos + slider âmbar) -->
+            <nav class="hardware-rail" aria-label="Controles do aparelho">
+              <button class="rail-btn" type="button" data-action="back" aria-label="Voltar" title="Voltar (Botão direito)">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+              </button>
+              <button class="rail-btn" type="button" data-action="home" aria-label="Tela inicial" title="Tela inicial (Botão do meio)">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"></circle></svg>
+              </button>
+              <button class="rail-btn" type="button" data-action="recents" aria-label="Apps recentes" title="Apps recentes">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="7" y1="5" x2="7" y2="19"></line><line x1="12" y1="5" x2="12" y2="19"></line><line x1="17" y1="5" x2="17" y2="19"></line></svg>
+              </button>
+
+              <span class="rail-sep" aria-hidden="true"></span>
+
+              <button class="rail-btn" id="btnToggleAudio" type="button" data-action="toggleAudio" aria-label="Ativar ou silenciar som" title="Som / Mudo">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path></svg>
+              </button>
+              <label class="sr-only" for="volumeSlider">Volume do áudio no navegador</label>
+              <input id="volumeSlider" class="amber-slider" type="range" min="0" max="100" value="100" title="Volume no navegador" />
+
+              <span class="rail-sep" aria-hidden="true"></span>
+
+              <button class="rail-btn" type="button" data-action="notifications" aria-label="Notificações" title="Notificações">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
+              </button>
+              <button class="rail-btn" type="button" data-action="rotate" aria-label="Girar tela" title="Girar tela">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg>
+              </button>
+              <button class="rail-btn" type="button" data-action="power" aria-label="Botão Power" title="Power">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"></path><line x1="12" y1="2" x2="12" y2="12"></line></svg>
+              </button>
+              <button class="rail-btn" id="btnToggleScreen" type="button" data-action="toggleScreen" aria-label="Apagar ou acender tela física" title="Apagar tela física do celular">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"></path><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"></path><line x1="1" y1="1" x2="23" y2="23"></line></svg>
+              </button>
+              <button class="rail-btn" type="button" data-action="screenshot" aria-label="Capturar tela PNG" title="Capturar PNG">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg>
+              </button>
+              <button class="rail-btn" type="button" data-action="fullscreen" aria-label="Tela cheia" title="Tela cheia">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"></polyline><polyline points="9 21 3 21 3 15"></polyline><line x1="21" y1="3" x2="14" y2="10"></line><line x1="3" y1="21" x2="10" y2="14"></line></svg>
+              </button>
+            </nav>
+          </div>
+        </section>
+
+        <!-- Painel lateral plano (sem caixas dentro de caixas, sem maiúsculas gritando) -->
+        <aside class="inspector" id="sidebar" aria-label="Painel do aparelho e ajustes">
+          <section class="inspector-section">
+            <div class="inspector-head">
+              <h2>Aparelho</h2>
+              <button id="btnRefreshDevices" class="icon-btn icon-btn-sm" type="button" aria-label="Atualizar aparelhos" title="Atualizar">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg>
+              </button>
+            </div>
+            <div id="deviceList" class="device-list" aria-live="polite">
+              <p class="empty-copy">Nenhum aparelho conectado.</p>
+            </div>
+            <button id="btnShowQr" class="link-action" type="button">
+              <span>Parear novo por QR Code</span>
+              <span aria-hidden="true">→</span>
+            </button>
+            <p id="deviceActionError" class="inline-error hidden" role="alert"></p>
+          </section>
+
+          <section class="inspector-section">
+            <div class="inspector-head">
+              <h2>Transmissão</h2>
+            </div>
+
+            <div class="preset-rail" role="group" aria-label="Perfil de transmissão">
+              <button class="preset-item" type="button" data-preset="fast">
+                <span class="preset-dot" aria-hidden="true"></span>
+                <span>120 fps</span>
+              </button>
+              <button class="preset-item active" type="button" data-preset="balanced">
+                <span class="preset-dot" aria-hidden="true"></span>
+                <span>60 fps</span>
+              </button>
+              <button class="preset-item" type="button" data-preset="ultra">
+                <span class="preset-dot" aria-hidden="true"></span>
+                <span>Original</span>
+              </button>
+            </div>
+
+            <div class="switch-list">
+              <label class="switch-row" for="chkEnableAudio">
+                <span>Áudio no navegador</span>
+                <input id="chkEnableAudio" class="switch-input" type="checkbox" checked />
+                <span class="switch-track" aria-hidden="true"></span>
+              </label>
+
+              <label class="switch-row" for="chkAudioDup">
+                <span>Manter som no celular</span>
+                <input id="chkAudioDup" class="switch-input" type="checkbox" checked />
+                <span class="switch-track" aria-hidden="true"></span>
+              </label>
+
+              <label class="switch-row" for="chkTurnScreenOff">
+                <span>Apagar tela física</span>
+                <input id="chkTurnScreenOff" class="switch-input" type="checkbox" />
+                <span class="switch-track" aria-hidden="true"></span>
+              </label>
+            </div>
+
+            <details class="advanced-panel">
+              <summary>Ajustes avançados</summary>
+              <div class="advanced-grid">
+                <div class="advanced-row">
+                  <label for="selectMaxSize">Resolução</label>
+                  <select id="selectMaxSize" class="select">
+                    <option value="720">720p</option>
+                    <option value="1080" selected>1080p</option>
+                    <option value="1440">1440p</option>
+                    <option value="0">Original</option>
+                  </select>
+                </div>
+                <div class="advanced-row">
+                  <label for="selectMaxFps">Quadros</label>
+                  <select id="selectMaxFps" class="select">
+                    <option value="30">30 fps</option>
+                    <option value="60" selected>60 fps</option>
+                    <option value="120">120 fps</option>
+                  </select>
+                </div>
+                <div class="advanced-row">
+                  <label for="selectBitRate">Bitrate</label>
+                  <select id="selectBitRate" class="select">
+                    <option value="4000000">4 Mbps</option>
+                    <option value="8000000" selected>8 Mbps</option>
+                    <option value="12000000">12 Mbps</option>
+                    <option value="16000000">16 Mbps</option>
+                  </select>
+                </div>
+              </div>
+            </details>
+          </section>
+
+          <section class="inspector-section">
+            <div class="inspector-head">
+              <h2>Transferência</h2>
+              <div class="mini-tabs" role="tablist" aria-label="Tipo de transferência">
+                <button id="transferTabText" class="mini-tab active" role="tab" type="button" aria-selected="true" data-transfer="text">Texto</button>
+                <button id="transferTabFiles" class="mini-tab" role="tab" type="button" aria-selected="false" data-transfer="files">Arquivos</button>
+              </div>
+            </div>
+
+            <!-- Subpainel Texto -->
+            <div id="transferPanelText" class="transfer-panel active" role="tabpanel" aria-labelledby="transferTabText">
+              <label class="sr-only" for="clipboardInput">Texto para enviar ao celular</label>
+              <textarea
+                id="clipboardInput"
+                class="textarea"
+                rows="3"
+                placeholder="Cole texto para enviar ao celular..."
+              ></textarea>
+              <div class="clip-actions">
+                <button id="btnSendClipboard" class="btn btn-outline btn-sm-h" type="button">Copiar</button>
+                <button id="btnPasteClipboard" class="btn btn-surface btn-sm-h" type="button">Enviar e colar</button>
+              </div>
+            </div>
+
+            <!-- Subpainel Arquivos (PC ↔ Celular) -->
+            <div id="transferPanelFiles" class="transfer-panel" role="tabpanel" aria-labelledby="transferTabFiles">
+              <input id="filePickerInput" class="sr-only" type="file" multiple />
+              <div id="sidebarDropzone" class="file-dropzone" tabindex="0" role="button" aria-label="Escolher ou soltar arquivos para enviar ao celular">
+                <span>Escolher ou soltar arquivos</span>
+                <small>Envia para Download (máx. 50 MB)</small>
+              </div>
+              <p id="fileTransferStatus" class="file-status hidden" role="status" aria-live="polite"></p>
+
+              <div class="phone-files-head">
+                <div class="dir-tabs" role="group" aria-label="Pasta do celular">
+                  <button class="dir-btn active" type="button" data-dir="Download">Download</button>
+                  <button class="dir-btn" type="button" data-dir="Camera">Câmera</button>
+                </div>
+                <button id="btnRefreshFiles" class="icon-btn icon-btn-sm" type="button" aria-label="Atualizar arquivos do celular" title="Atualizar">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg>
+                </button>
+              </div>
+              <div id="phoneFilesList" class="phone-files-list">
+                <p class="empty-copy">Conecte um aparelho para listar arquivos.</p>
+              </div>
+            </div>
+          </section>
+        </aside>
+      </main>
+    </div>
+
+    <!-- Modal de atalhos -->
+    <dialog id="shortcutsDialog" class="modal-dialog" aria-labelledby="shortcutsTitle">
+      <div class="modal-body">
+        <div class="modal-head">
+          <h2 id="shortcutsTitle">Atalhos</h2>
+          <button id="btnCloseShortcuts" class="icon-btn icon-btn-sm" type="button" aria-label="Fechar atalhos">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+          </button>
+        </div>
+        <dl class="shortcut-list">
+          <div class="shortcut-row"><dt>Clique / arrastar</dt><dd>Toque e deslizar</dd></div>
+          <div class="shortcut-row"><dt>Botão direito</dt><dd>Voltar</dd></div>
+          <div class="shortcut-row"><dt>Botão do meio</dt><dd>Tela inicial</dd></div>
+          <div class="shortcut-row"><dt>Rodinha do mouse</dt><dd>Rolar tela</dd></div>
+          <div class="shortcut-row"><dt><code>Ctrl + Arrastar</code></dt><dd>Zoom com pinça</dd></div>
+          <div class="shortcut-row"><dt><code>Ctrl + V</code> / <code>Ctrl + C</code></dt><dd>Colar ou copiar</dd></div>
+          <div class="shortcut-row"><dt>Soltar arquivo</dt><dd>Enviar para Download</dd></div>
+        </dl>
+      </div>
+    </dialog>
+
+    <!-- Diálogo de confirmação para remover aparelho -->
+    <dialog id="removeDialog" class="modal-dialog" role="alertdialog" aria-labelledby="removeDialogTitle" aria-describedby="removeDialogDesc">
+      <div class="modal-body">
+        <h2 id="removeDialogTitle">Remover aparelho</h2>
+        <p id="removeDialogDesc" class="muted-copy">
+          Desconecta este aparelho e remove o binário temporário do telefone.
+        </p>
+        <p id="removeDeviceSummary" class="mono-meta"></p>
+        <label class="switch-row" for="chkRevokeKeys">
+          <span>Revogar chaves ADB deste PC</span>
+          <input id="chkRevokeKeys" class="switch-input" type="checkbox" />
+          <span class="switch-track" aria-hidden="true"></span>
+        </label>
+        <p id="removeError" class="inline-error hidden" role="alert"></p>
+        <div class="btn-pair">
+          <button id="btnCancelRemove" class="btn btn-outline btn-md" type="button">Cancelar</button>
+          <button id="btnConfirmRemove" class="btn btn-danger btn-md" type="button">Remover agora</button>
+        </div>
+      </div>
+    </dialog>
+
+    <!-- Diálogo de desbloqueio por PIN na rede local -->
+    <dialog id="pinDialog" class="modal-dialog" aria-labelledby="pinDialogTitle">
+      <form id="pinForm" class="modal-body">
+        <h2 id="pinDialogTitle">Acesso na rede</h2>
+        <p class="muted-copy">
+          Informe o PIN de 6 dígitos exibido no terminal do servidor.
+        </p>
+        <div class="field">
+          <label for="inputLanPin">PIN de acesso</label>
+          <input id="inputLanPin" class="input mono-input" type="password" inputmode="numeric" maxlength="6" required />
+        </div>
+        <p id="pinError" class="inline-error hidden" role="alert"></p>
+        <button id="btnUnlockPin" class="btn btn-primary btn-md btn-full" type="submit">Desbloquear</button>
+      </form>
+    </dialog>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

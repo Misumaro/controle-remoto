@@ -1,0 +1,174 @@
+# Controle remoto
+
+Aplicação web local de **baixa latência** para espelhamento e controle total de aparelhos **Android (7 a 17)** diretamente pelo navegador — sem instalar aplicativo no celular e sem depender de internet.
+
+Construída com **Node.js**, **TypeScript**, **WebSockets binários**, **WebCodecs (H.264 por GPU)**, **Web Audio API (PCM 48 kHz estéreo)** e **`scrcpy-server v5.1`**.
+
+---
+
+## Principais recursos
+
+- **Vídeo em tempo real acelerado por GPU:** captura H.264 por hardware no aparelho e decodificação nativa via `VideoDecoder` (WebCodecs) no navegador, com perfis de **120 fps**, **60 fps** e **Original**.
+- **Áudio estéreo sincronizado:** transmissão PCM 16-bit 48 kHz estéreo com controle de volume independente no navegador e opção `audio_dup` para manter ou silenciar o alto-falante físico do aparelho.
+- **Pareamento sem cabo de 3 formas:**
+  - **QR Code nativo** do Android (*Depuração por Wi-Fi*) com descoberta automática via mDNS (`adb mdns services` + Bonjour).
+  - **Detecção automática de código de 6 dígitos** (sem precisar digitar IP ou porta).
+  - **Cabo USB-C plug-and-play** com conversão em 1 clique para modo Wi-Fi TCP/IP.
+- **Controle completo de entrada:** clique, arraste, scroll, zoom com pinça (`Ctrl + arrastar`), teclado físico com acentuação em português, área de transferência bidirecional (`Ctrl+C` / `Ctrl+V`) e modo **tela física apagada**.
+- **Transferência bidirecional de arquivos (PC ↔ Celular):** envio por seleção ou *Drag & Drop* direto para `/sdcard/Download/` (com atualização automática da Galeria) e download de arquivos recentes de `Download` e `Câmera`.
+- **100% offline:** depois do setup inicial, nenhum recurso externo ou acesso à internet é utilizado.
+
+---
+
+## Arquitetura
+
+```text
++-----------------------------------+           WebSocket Binário            +----------------------------------+
+|     Navegador (Chrome / Edge)     | <=== H.264 + PCM 48kHz + Controle ===> |   Servidor Node.js (Express)     |
+|  - WebCodecs VideoDecoder (GPU)   |                                        |  - Hardening (CSP, CSRF, PIN)    |
+|  - Web Audio PCM Player           | <======= REST API (HTTPS/HTTP) ======> |  - mDNS Pairing + File Transfer  |
++-----------------------------------+                                        +----------------+-----------------+
+                                                                                              |
+                                                                              ADB TLS (Wi-Fi) | ou Cabo USB-C
+                                                                                              v
+                                                                             +----------------------------------+
+                                                                             |        Aparelho Android          |
+                                                                             |   scrcpy-server v5.1 (H.264 HW)  |
+                                                                             +----------------------------------+
+```
+
+---
+
+## Requisitos
+
+- **Computador:** Windows 10/11 (ou Linux/macOS) com **Node.js 20+** e navegador baseado em Chromium (**Chrome**, **Edge** ou **Brave** — necessário para WebCodecs e saída de áudio do sistema).
+- **Celular:** Android 7–17 (Android 11+ para *Depuração por Wi-Fi* sem cabo).
+
+---
+
+## Início rápido no VS Code
+
+1. Abra a pasta do projeto no **VS Code** (`File → Open Folder`).
+2. Pressione **`F5`** (configuração *Iniciar Controle remoto (Produção)*) — o VS Code compila, inicia o servidor e abre **http://localhost:3000** automaticamente no navegador.
+3. Ou rode pelo terminal integrado do VS Code (`Ctrl + '`):
+
+```powershell
+npm install
+npm run setup
+npm run build
+npm start
+```
+
+> **Tasks integradas:** use `Ctrl + Shift + B` para compilar, ou `Ctrl + Shift + P → Tasks: Run Task` para executar `setup`, `dev`, `test` ou `check`.
+
+---
+
+## Como conectar o celular
+
+### 1. Ativar o Modo Desenvolvedor (apenas na primeira vez)
+1. No Android, abra **Configurações → Sobre o telefone → Informações do software**.
+2. Toque **7 vezes** em **Número de compilação** para ativar as **Opções do desenvolvedor**.
+
+### 2. Conectar por Wi-Fi (sem cabo)
+1. Abra **Configurações → Opções do desenvolvedor** e ative **Depuração por Wi-Fi**.
+2. Toque **em cima do texto "Depuração por Wi-Fi"** para abrir a tela interna.
+3. Escolha uma das duas opções:
+   - **Parear dispositivo com código QR:** aponte o leitor interno do Android para o QR Code em `http://localhost:3000` *(não use a câmera comum do celular, pois ela interpreta o QR como rede Wi-Fi)*.
+   - **Parear dispositivo com código de pareamento:** assim que abrir o código de 6 dígitos no celular, uma barra de pareamento aparece automaticamente no navegador — digite apenas os 6 dígitos.
+
+> Após o primeiro pareamento, o aparelho reconhece este computador automaticamente nas próximas conexões.
+
+### 3. Uso 100% sem internet
+- **Via cabo USB-C:** ative **Depuração USB** em *Opções do desenvolvedor* e plugue o cabo. Funciona até em Modo Avião.
+- **Via Wi-Fi sem internet:** funciona normalmente no roteador local ou usando o **Roteador Wi-Fi (Hotspot)** do próprio celular com os dados móveis desligados.
+
+---
+
+## Atalhos de controle
+
+| Ação | Comando |
+| --- | --- |
+| Toque / arrastar | Clique esquerdo / arrastar |
+| Voltar | Botão direito do mouse |
+| Tela inicial (Home) | Botão do meio do mouse |
+| Rolar tela | Rodinha do mouse |
+| Zoom com pinça (2 dedos) | `Ctrl` + arrastar na tela |
+| Colar texto do PC no celular | `Ctrl + V` |
+| Copiar texto do celular | `Ctrl + C` |
+| Enviar arquivo para `Download` | Arrastar e soltar na tela ou na aba **Arquivos** |
+
+---
+
+## Segurança
+
+O servidor foi endurecido para uso seguro tanto em `localhost` quanto em rede local:
+
+- **Sessão segura:** cookies `HttpOnly; SameSite=Strict` (nenhum token salvo em `localStorage`).
+- **Acesso remoto protegido por PIN:** conexões em `localhost` entram direto; acessos de outros dispositivos na rede Wi-Fi exigem o **PIN de 6 dígitos** exibido no terminal (ou definido via `ACCESS_PIN`).
+- **Proteção CSRF & Anti-CSWSH:** cabeçalho `X-CSRF-Token` verificado com `timingSafeEqual` em todas as rotas de mutação e validação de `Origin` no upgrade do WebSocket.
+- **CSP estrita e headers de segurança:** `Content-Security-Policy` sem `'unsafe-inline'` nem `'unsafe-eval'`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer` e remoção de `X-Powered-By`.
+- **Validação por whitelist e Rate Limiting:** validação estrita de seriais ADB, `IP:Porta`, códigos de 6 dígitos, payload de mensagens de controle, nomes de arquivos contra *path traversal* e limite de requisições por IP (`HTTP 429` + `Retry-After`).
+- **Remoção segura de aparelho:** o botão **Remover** encerra o espelhamento, remove `/data/local/tmp/scrcpy-server.jar` do celular, desconecta o ADB e oferece a opção de **revogar as chaves ADB deste PC** (`adbkey` / `adbkey.pub`).
+
+---
+
+## Variáveis de ambiente opcionais
+
+| Variável | Padrão | Descrição |
+| --- | --- | --- |
+| `PORT` | `3000` | Porta HTTP/WebSocket do servidor |
+| `ACCESS_PIN` | *aleatório (6 dígitos)* | PIN fixo para desbloqueio de acessos vindos da rede local |
+
+---
+
+## Estrutura do projeto
+
+```text
+controle-remoto/
+├── .vscode/                 # Configurações de execução (F5), tasks e editor no VS Code
+│   ├── extensions.json
+│   ├── launch.json
+│   ├── settings.json
+│   └── tasks.json
+├── src/
+│   ├── client/              # Frontend TypeScript + Vite (WebCodecs, Web Audio, UI)
+│   │   ├── index.html
+│   │   └── src/
+│   │       ├── audio.ts     # Player PCM 48 kHz estéreo via Web Audio API
+│   │       ├── decoder.ts   # Decodificador H.264 Annex-B via WebCodecs
+│   │       ├── keycodes.ts  # Mapeamento teclado físico -> Android KeyEvent
+│   │       ├── main.ts      # Controlador da interface, WebSocket e transferência
+│   │       └── styles.css   # Sistema visual escuro/claro
+│   ├── server/              # Backend Node.js + Express + WebSocket
+│   │   ├── adb.ts           # Wrapper ADB, mDNS, screenshots e transferência de arquivos
+│   │   ├── index.ts         # API REST, servidor estático e upgrade WebSocket
+│   │   ├── qr-pairing.ts    # Gerador de QR Code ADB + descoberta mDNS
+│   │   ├── scrcpy-protocol.ts # Serialização/parser binário do protocolo scrcpy v5.1
+│   │   ├── scrcpy-session.ts  # Gerenciamento da sessão de vídeo, áudio e controle
+│   │   └── security.ts      # CSP, CSRF, sessão HttpOnly, PIN LAN, validação e rate limit
+│   └── shared/
+│       └── protocol.ts      # Contratos de tipos compartilhados cliente/servidor
+├── tests/                   # Suíte Vitest (protocolo, API e segurança)
+├── scripts/
+│   └── setup-tools.mjs      # Download automático de ADB e scrcpy-server v5.1
+├── dist/                    # Artefatos compilados (dist/client e dist/server)
+├── .editorconfig            # Padrão de indentação e encoding
+├── .env.example             # Modelo de variáveis de ambiente
+├── .prettierrc              # Formatação padronizada
+├── LICENSE                  # Licença MIT
+└── package.json             # Scripts e dependências
+```
+
+---
+
+## Scripts disponíveis
+
+| Comando | Descrição |
+| --- | --- |
+| `npm run setup` | Baixa e valida `adb` e `scrcpy-server v5.1` em `bin/` |
+| `npm run dev` | Inicia o servidor backend em modo watch (`tsx`) |
+| `npm run build` | Compila frontend (`dist-client/`) e backend (`dist-server/`) |
+| `npm start` | Inicia o servidor de produção em `http://localhost:3000` |
+| `npm run typecheck` | Executa checagem estrita de tipos (cliente e servidor) |
+| `npm test` | Executa todos os testes automatizados (`Vitest`) |
+| `npm run check` | Executa a validação completa (`typecheck` + `test` + `build`) |
