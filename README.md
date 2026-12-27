@@ -148,14 +148,15 @@ npm start
 
 ## Segurança
 
-O servidor foi endurecido para uso seguro tanto em `localhost` quanto em rede local:
+O servidor local e o deploy na Vercel foram endurecidos com proteção em múltiplas camadas:
 
-- **Sessão segura:** cookies `HttpOnly; SameSite=Strict` (nenhum token salvo em `localStorage`).
-- **Acesso remoto protegido por PIN:** conexões em `localhost` entram direto; acessos de outros dispositivos na rede Wi-Fi exigem o **PIN de 6 dígitos** exibido no terminal (ou definido via `ACCESS_PIN`).
+- **Sessão com expiração real (TTL):** cookies `HttpOnly; SameSite=Strict` (com flag `Secure` automática em HTTPS) e expiração server-side de **12 horas** (nenhum token salvo em `localStorage`).
+- **Acesso remoto protegido por PIN com lockout:** conexões em `localhost` entram direto; acessos de outros dispositivos na rede Wi-Fi exigem o **PIN de 6 dígitos** exibido no terminal (ou definido via `ACCESS_PIN`), com bloqueio anti força-bruta (`HTTP 429` após **5 tentativas em 5 minutos**).
 - **Proteção CSRF & Anti-CSWSH:** cabeçalho `X-CSRF-Token` verificado com `timingSafeEqual` em todas as rotas de mutação e validação de `Origin` no upgrade do WebSocket.
-- **CSP estrita e headers de segurança:** `Content-Security-Policy` sem `'unsafe-inline'` nem `'unsafe-eval'`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer` e remoção de `X-Powered-By`.
-- **Validação por whitelist e Rate Limiting:** validação estrita de seriais ADB, `IP:Porta`, códigos de 6 dígitos, payload de mensagens de controle, nomes de arquivos contra *path traversal* e limite de requisições por IP (`HTTP 429` + `Retry-After`).
+- **CSP estrita e headers de segurança (local e Vercel):** `Content-Security-Policy` sem `'unsafe-inline'` nem `'unsafe-eval'`, `Strict-Transport-Security` (HSTS), `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `Cross-Origin-Opener-Policy: same-origin`, `Permissions-Policy` restritiva (`usb=(self)`) e remoção de `X-Powered-By`.
+- **Validação por whitelist, sanitização e Rate Limiting:** validação estrita de seriais ADB, `IP:Porta`, códigos de 6 dígitos, payload de mensagens de controle, limites numéricos no WebUSB, sanitização de nomes de arquivos contra *path traversal* e *word-splitting*, além de limite de requisições por IP (`HTTP 429` + `Retry-After`).
 - **Remoção segura de aparelho:** o botão **Remover** encerra o espelhamento, remove `/data/local/tmp/scrcpy-server.jar` do celular, desconecta o ADB e oferece a opção de **revogar as chaves ADB deste PC** (`adbkey` / `adbkey.pub`).
+- **Dependências e testes:** `npm audit --omit=dev` com **0 vulnerabilidades** e **18 testes automatizados** cobrindo protocolo, API e segurança.
 
 ---
 

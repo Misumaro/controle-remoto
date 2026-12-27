@@ -139,7 +139,7 @@
     <circle cx="24" cy="88" r="2.2" fill="#E86A2C" />
     <text x="36" y="92" class="sans item-text">Arquitetura limpa em src/ e build único em dist/</text>
     <circle cx="24" cy="112" r="2.2" fill="#E86A2C" />
-    <text x="36" y="116" class="sans item-text">17 testes automatizados (protocolo + segurança)</text>
+    <text x="36" y="116" class="sans item-text">18 testes automatizados (protocolo + segurança)</text>
   </g>
 
   <!-- Rodapé -->
