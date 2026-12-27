@@ -114,6 +114,17 @@
                 >
                   Código / IP
                 </button>
+                <button
+                  id="tabBtnWebUsb"
+                  class="seg-btn"
+                  role="tab"
+                  type="button"
+                  aria-selected="false"
+                  aria-controls="tabWebUsb"
+                  data-tab="webusb"
+                >
+                  USB direto
+                </button>
               </div>
             </div>
 
@@ -189,6 +200,49 @@
                 </div>
               </div>
               <div id="manualStatus" class="status-line hidden" role="status" aria-live="polite"></div>
+            </div>
+
+            <!-- Painel WebUSB direto no navegador (funciona na Vercel sem servidor local) -->
+            <div id="tabWebUsb" class="tab-panel" role="tabpanel" aria-labelledby="tabBtnWebUsb">
+              <div class="qr-layout">
+                <div class="qr-col">
+                  <button id="btnConnectWebUsb" class="btn btn-primary btn-md btn-full" type="button">
+                    Conectar por USB-C
+                  </button>
+                  <p class="muted-copy">
+                    Roda ADB direto no Chrome/Edge via WebUSB, sem precisar instalar nada no PC.
+                  </p>
+                </div>
+
+                <div class="steps-col">
+                  <ol class="step-list">
+                    <li>
+                      <span class="step-idx" aria-hidden="true">01</span>
+                      <div>
+                        <strong>Ative Depuração USB no Android</strong>
+                        <p>Em Configurações → Opções do desenvolvedor → Depuração USB.</p>
+                      </div>
+                    </li>
+                    <li>
+                      <span class="step-idx" aria-hidden="true">02</span>
+                      <div>
+                        <strong>Plugue o cabo USB-C e clique ao lado</strong>
+                        <p>Selecione o aparelho na janela do navegador (feche qualquer ADB local se estiver aberto).</p>
+                      </div>
+                    </li>
+                    <li>
+                      <span class="step-idx" aria-hidden="true">03</span>
+                      <div>
+                        <strong>Confirme na tela do celular</strong>
+                        <p>Toque em Permitir depuração USB — vídeo H.264, áudio e controle abrem direto no navegador.</p>
+                      </div>
+                    </li>
+                  </ol>
+                  <div id="webUsbStatus" class="status-line" role="status" aria-live="polite">
+                    Pronto para conectar via WebUSB (Chrome ou Edge).
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
 

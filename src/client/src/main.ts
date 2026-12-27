@@ -9,6 +9,7 @@ import {
 import { PcmAudioPlayer } from './audio';
 import { H264WebCodecsPlayer } from './decoder';
 import { ANDROID_KEYCODE, ANDROID_META, buildMetaState, mapSpecialKeyToAndroid } from './keycodes';
+import { WebUsbScrcpyClient } from './webusb-scrcpy';
 
 const $ = <T extends Element>(id: string) => document.getElementById(id) as unknown as T;
 
@@ -66,6 +67,8 @@ const btnManualPair = $<HTMLButtonElement>('btnManualPair');
 const inputConnectHost = $<HTMLInputElement>('inputConnectHost');
 const btnManualConnect = $<HTMLButtonElement>('btnManualConnect');
 const manualStatus = $<HTMLDivElement>('manualStatus');
+const btnConnectWebUsb = $<HTMLButtonElement>('btnConnectWebUsb');
+const webUsbStatus = $<HTMLDivElement>('webUsbStatus');
 const instantPairBanner = $<HTMLDivElement>('instantPairBanner');
 const instantPairHost = $<HTMLParagraphElement>('instantPairHost');
 const inputInstantCode = $<HTMLInputElement>('inputInstantCode');
@@ -97,6 +100,9 @@ let detectedPairingHostPort: string | null = null;
 let qrPollTimer: number | null = null;
 let activeSerial: string | null = null;
 let activeWs: WebSocket | null = null;
+let activeMode: 'ws' | 'webusb' | null = null;
+let webUsbClient: WebUsbScrcpyClient | null = null;
+let localBackendAvailable = true;
 let player: H264WebCodecsPlayer | null = null;
 let audioPlayer: PcmAudioPlayer | null = null;
 let audioMuted = false;
@@ -239,28 +245,39 @@ async function checkHealth(): Promise<void> {
     }
     const data = await res.json();
     if (data.adbReady && data.serverReady) {
+      localBackendAvailable = true;
       healthBadge.title = `ADB + scrcpy v${data.scrcpyVersion} prontos`;
       healthBadge.className = 'health-dot ok';
       healthWarnText.classList.add('hidden');
       healthWarnText.textContent = '';
     } else {
+      localBackendAvailable = false;
       healthBadge.title = 'Execute npm run setup';
       healthBadge.className = 'health-dot warn';
       healthWarnText.textContent = 'ADB pendente';
       healthWarnText.classList.remove('hidden');
     }
   } catch {
+    localBackendAvailable = false;
     const isRemoteHost = location.hostname !== 'localhost' && location.hostname !== '127.0.0.1';
-    healthBadge.title = isRemoteHost
-      ? 'Modo demonstração na nuvem: execute localmente (npm start) para conectar via ADB/USB/Wi-Fi.'
-      : 'Servidor local offline';
-    healthBadge.className = 'health-dot warn';
-    healthWarnText.textContent = isRemoteHost ? 'Modo preview (rode local p/ ADB)' : 'Offline';
-    healthWarnText.classList.remove('hidden');
+    if (isRemoteHost && WebUsbScrcpyClient.isSupported()) {
+      healthBadge.title = 'Modo WebUSB pronto (conecte seu Android via cabo USB-C direto no navegador)';
+      healthBadge.className = 'health-dot ok';
+      healthWarnText.classList.add('hidden');
+      healthWarnText.textContent = '';
+      switchConnectTab('webusb');
+    } else {
+      healthBadge.title = isRemoteHost
+        ? 'Use Chrome ou Edge para conectar via WebUSB, ou rode localmente (npm start).'
+        : 'Servidor local offline';
+      healthBadge.className = 'health-dot warn';
+      healthWarnText.textContent = isRemoteHost ? 'WebUSB (Chrome/Edge)' : 'Offline';
+      healthWarnText.classList.remove('hidden');
+    }
     if (isRemoteHost) {
-      qrLoading.textContent = 'Modo preview (sem ADB na nuvem)';
+      qrLoading.textContent = 'Disponível no modo local (npm start)';
       setQrStatus(
-        'Esta URL exibe apenas a interface. Para conectar e controlar seu Android via Wi-Fi ou USB, rode "npm start" no seu PC e abra http://localhost:3000.',
+        'O pareamento Wi-Fi por QR Code exige o servidor local (npm start). Na nuvem, use a aba "USB direto" para conectar pelo cabo USB-C.',
         ''
       );
     }
@@ -654,6 +671,148 @@ function showManualStatus(msg: string, variant: '' | 'error' | 'success'): void 
   manualStatus.classList.remove('hidden');
 }
 
+function setWebUsbStatus(msg: string, variant: '' | 'error' | 'success'): void {
+  webUsbStatus.textContent = msg;
+  webUsbStatus.className = `status-line ${variant}`.trim();
+}
+
+btnConnectWebUsb.addEventListener('click', async () => {
+  if (!WebUsbScrcpyClient.isSupported()) {
+    setWebUsbStatus('WebUSB não é suportado neste navegador. Abra no Chrome ou Edge.', 'error');
+    return;
+  }
+  btnConnectWebUsb.disabled = true;
+  btnConnectWebUsb.textContent = 'Conectando...';
+  try {
+    if (!webUsbClient) {
+      webUsbClient = new WebUsbScrcpyClient();
+    } else {
+      await webUsbClient.disconnect();
+    }
+    const dev = await webUsbClient.connectDevice((status) => setWebUsbStatus(status, ''));
+    setWebUsbStatus(`Conectado: ${dev.model}. Iniciando tela...`, 'success');
+    renderWebUsbDevice(dev);
+    await startWebUsbStream();
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'Não foi possível conectar via WebUSB.';
+    setWebUsbStatus(msg, 'error');
+  } finally {
+    btnConnectWebUsb.disabled = false;
+    btnConnectWebUsb.textContent = 'Conectar por USB-C';
+  }
+});
+
+function renderWebUsbDevice(dev: { serial: string; model: string; androidVersion?: string }): void {
+  deviceList.innerHTML = '';
+  const block = document.createElement('div');
+  block.className = 'device-block';
+  const meta = ['WebUSB', dev.androidVersion ? `Android ${dev.androidVersion}` : null].filter(Boolean).join(' · ');
+  block.innerHTML = `
+    <div class="device-title">${escapeHtml(dev.model)}</div>
+    <div class="device-sub"><span>${escapeHtml(meta)}</span></div>
+    <div class="btn-pair"></div>
+  `;
+  const actions = block.querySelector('.btn-pair')!;
+  const btnCtrl = document.createElement('button');
+  btnCtrl.type = 'button';
+  btnCtrl.className = 'btn btn-primary btn-md';
+  btnCtrl.textContent = activeMode === 'webusb' ? 'Conectado' : 'Controlar';
+  btnCtrl.onclick = () => void startWebUsbStream();
+  actions.appendChild(btnCtrl);
+
+  const btnDisc = document.createElement('button');
+  btnDisc.type = 'button';
+  btnDisc.className = 'btn btn-outline btn-md';
+  btnDisc.textContent = 'Desconectar';
+  btnDisc.onclick = async () => {
+    stopStream(true);
+    await webUsbClient?.disconnect();
+    webUsbClient = null;
+    deviceList.innerHTML = '<p class="empty-copy">Nenhum aparelho conectado.</p>';
+  };
+  actions.appendChild(btnDisc);
+  deviceList.appendChild(block);
+}
+
+async function startWebUsbStream(): Promise<void> {
+  if (!webUsbClient || !webUsbClient.getDevice()) return;
+  stopStream(false);
+  stopQrPolling();
+
+  const dev = webUsbClient.getDevice()!;
+  activeSerial = dev.serial;
+  activeMode = 'webusb';
+  physicalScreenOff = chkTurnScreenOff.checked;
+  audioMuted = false;
+  updateScreenToggleBtn();
+  updateAudioToggleBtn();
+
+  if (chkEnableAudio.checked) {
+    audioPlayer = new PcmAudioPlayer(() => updateAudioToggleBtn());
+    audioPlayer.setVolume(Number(volumeSlider.value) / 100);
+    audioPlayer.start();
+  }
+
+  connectView.classList.add('hidden');
+  playerView.classList.remove('hidden');
+  btnDisconnect.classList.remove('hidden');
+  streamTelemetry.classList.remove('hidden');
+  telemetryText.textContent = 'Conectando via WebUSB...';
+  showOverlay(`Conectando em ${dev.model} via WebUSB...`);
+
+  player = new H264WebCodecsPlayer(
+    screenCanvas,
+    (w, h) => {
+      videoWidth = w;
+      videoHeight = h;
+    },
+    (fps) => {
+      const audioTag = chkEnableAudio.checked && !audioMuted ? ' · 48 kHz' : '';
+      telemetryText.textContent = `${fps} fps · ${videoHeight}p${audioTag} · USB`;
+    },
+    (errMsg) => console.warn('[decoder]', errMsg)
+  );
+
+  try {
+    await webUsbClient.startStream(
+      {
+        maxSize: Number(selectMaxSize.value),
+        maxFps: Number(selectMaxFps.value),
+        bitRate: Number(selectBitRate.value),
+        stayAwake: true,
+        turnScreenOff: chkTurnScreenOff.checked,
+        audio: chkEnableAudio.checked,
+        audioDup: chkAudioDup.checked,
+      },
+      {
+        onStatus: (msg) => showOverlay(msg),
+        onVideoMeta: (meta) => {
+          videoWidth = meta.width;
+          videoHeight = meta.height;
+          player?.setDimensions(meta.width, meta.height);
+          hideOverlay();
+          screenCanvas.focus();
+          brandSlash.classList.remove('hidden');
+          brandContext.classList.remove('hidden');
+          brandContext.textContent = meta.deviceName;
+          telemetryText.textContent = `${meta.width}×${meta.height} · USB`;
+        },
+        onVideoFrame: (data, pts, isConfig, isKeyFrame) => {
+          player?.feedPacket(data, pts, isConfig, isKeyFrame);
+        },
+        onAudioPcm: (pcm) => audioPlayer?.feedPcmS16Le(pcm),
+        onClipboard: (text) => {
+          clipboardInput.value = text;
+          navigator.clipboard?.writeText(text).catch(() => {});
+        },
+        onClosed: () => showOverlay('Conexão WebUSB encerrada.'),
+      }
+    );
+  } catch (err) {
+    showOverlay(err instanceof Error ? err.message : 'Erro ao iniciar espelhamento WebUSB.');
+  }
+}
+
 // --- Streaming & WebCodecs ---
 
 function startStream(serial: string): void {
@@ -661,6 +820,7 @@ function startStream(serial: string): void {
   stopQrPolling();
 
   activeSerial = serial;
+  activeMode = 'ws';
   physicalScreenOff = chkTurnScreenOff.checked;
   audioMuted = false;
   updateScreenToggleBtn();
@@ -761,6 +921,10 @@ function stopStream(showConnect = true): void {
     activeWs.close();
     activeWs = null;
   }
+  if (activeMode === 'webusb') {
+    webUsbClient?.stopStream();
+  }
+  activeMode = null;
   if (player) {
     player.dispose();
     player = null;
@@ -780,12 +944,20 @@ function stopStream(showConnect = true): void {
     btnDisconnect.classList.add('hidden');
     streamTelemetry.classList.add('hidden');
     connectView.classList.remove('hidden');
-    void refreshDevices();
-    void startQrSession();
+    if (localBackendAvailable) {
+      void refreshDevices();
+      void startQrSession();
+    } else if (webUsbClient?.getDevice()) {
+      renderWebUsbDevice(webUsbClient.getDevice()!);
+    }
   }
 }
 
 function sendControl(msg: ControlMessage): void {
+  if (activeMode === 'webusb') {
+    webUsbClient?.sendControl(msg);
+    return;
+  }
   if (!activeWs || activeWs.readyState !== WebSocket.OPEN) return;
   activeWs.send(JSON.stringify(msg));
 }
@@ -926,6 +1098,28 @@ phoneFrame.addEventListener('dragleave', (e) => {
 });
 
 async function uploadFilesToDevice(files: File[]): Promise<void> {
+  if (activeMode === 'webusb' && webUsbClient) {
+    for (const file of files) {
+      if (file.size > 50 * 1024 * 1024) {
+        setFileStatus(`Arquivo muito grande (máx. 50 MB): ${file.name}`, true);
+        continue;
+      }
+      showUploadToast(`Enviando ${file.name} via WebUSB...`, 10_000);
+      setFileStatus(`Enviando ${file.name}...`, false);
+      try {
+        await webUsbClient.pushFileToDownloads(file);
+        const okMsg = `Enviado para Download: ${file.name}`;
+        showUploadToast(okMsg);
+        setFileStatus(okMsg, false);
+      } catch (err) {
+        const errMsg = err instanceof Error ? err.message : 'Erro ao enviar via WebUSB.';
+        showUploadToast(errMsg);
+        setFileStatus(errMsg, true);
+      }
+    }
+    return;
+  }
+
   const targetSerial = activeSerial ?? primaryConnectedSerial;
   if (!targetSerial) {
     setFileStatus('Conecte um aparelho primeiro para enviar arquivos.', true);
@@ -1095,7 +1289,8 @@ screenCanvas.addEventListener(
 // --- Physical Keyboard & Clipboard ---
 
 screenCanvas.addEventListener('keydown', async (e) => {
-  if (!activeWs || activeWs.readyState !== WebSocket.OPEN) return;
+  const isConnected = activeMode === 'webusb' || (activeWs && activeWs.readyState === WebSocket.OPEN);
+  if (!isConnected) return;
 
   if (e.ctrlKey || e.metaKey) {
     const lower = e.key.toLowerCase();
@@ -1209,7 +1404,17 @@ document.querySelectorAll<HTMLButtonElement>('.rail-btn').forEach((btn) => {
         updateScreenToggleBtn();
         break;
       case 'screenshot':
-        if (activeSerial) {
+        if (activeMode === 'webusb') {
+          screenCanvas.toBlob((blob) => {
+            if (!blob) return;
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `captura-${Date.now()}.png`;
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+          }, 'image/png');
+        } else if (activeSerial) {
           window.open(`/api/screenshot/${encodeURIComponent(activeSerial)}`, '_blank', 'noopener,noreferrer');
         }
         break;
@@ -1236,17 +1441,21 @@ function updateScreenToggleBtn(): void {
   btnToggleScreen.title = physicalScreenOff ? 'Acender tela física do celular' : 'Apagar tela física do celular';
 }
 
+function switchConnectTab(tab: 'qr' | 'manual' | 'webusb'): void {
+  document.querySelectorAll<HTMLButtonElement>('.seg-btn').forEach((b) => {
+    const isTarget = b.dataset.tab === tab;
+    b.classList.toggle('active', isTarget);
+    b.setAttribute('aria-selected', String(isTarget));
+  });
+  document.querySelectorAll('.tab-panel').forEach((p) => p.classList.remove('active'));
+  const targetId = tab === 'qr' ? 'tabQr' : tab === 'manual' ? 'tabManual' : 'tabWebUsb';
+  $(targetId).classList.add('active');
+}
+
 document.querySelectorAll<HTMLButtonElement>('.seg-btn').forEach((btn) => {
   btn.addEventListener('click', () => {
-    document.querySelectorAll<HTMLButtonElement>('.seg-btn').forEach((b) => {
-      b.classList.remove('active');
-      b.setAttribute('aria-selected', 'false');
-    });
-    document.querySelectorAll('.tab-panel').forEach((p) => p.classList.remove('active'));
-    btn.classList.add('active');
-    btn.setAttribute('aria-selected', 'true');
-    const target = btn.dataset.tab === 'qr' ? 'tabQr' : 'tabManual';
-    $(target).classList.add('active');
+    const tab = (btn.dataset.tab as 'qr' | 'manual' | 'webusb') ?? 'qr';
+    switchConnectTab(tab);
   });
 });
 
@@ -1268,7 +1477,11 @@ document.querySelectorAll<HTMLButtonElement>('.preset-item').forEach((btn) => {
       selectMaxFps.value = '60';
       selectBitRate.value = '16000000';
     }
-    if (activeSerial) startStream(activeSerial);
+    if (activeMode === 'webusb') {
+      void startWebUsbStream();
+    } else if (activeSerial) {
+      startStream(activeSerial);
+    }
   });
 });
 

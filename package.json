@@ -18,6 +18,9 @@
     "check": "npm run typecheck && npm test && npm run build"
   },
   "dependencies": {
+    "@yume-chan/adb": "^2.6.4",
+    "@yume-chan/adb-credential-web": "^2.1.0",
+    "@yume-chan/adb-daemon-webusb": "^2.3.2",
     "bonjour-service": "^1.4.4",
     "express": "^5.1.0",
     "qrcode": "^1.5.4",
