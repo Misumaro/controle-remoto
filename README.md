@@ -4,11 +4,14 @@
 ![Node.js](https://img.shields.io/badge/Node.js-%3E%3D20-339933?style=flat-square&logo=nodedotjs&logoColor=white)
 ![Android](https://img.shields.io/badge/Android-7%20a%2017-3DDC84?style=flat-square&logo=android&logoColor=white)
 ![WebCodecs](https://img.shields.io/badge/WebCodecs-H.264%20GPU-E86A2C?style=flat-square)
+![WebUSB](https://img.shields.io/badge/WebUSB-Direto%20no%20Navegador-E86A2C?style=flat-square)
 ![License](https://img.shields.io/badge/License-MIT-181816?style=flat-square)
 
-Aplicação web local de **baixa latência** para espelhamento e controle total de aparelhos **Android (7 a 17)** diretamente pelo navegador — sem instalar aplicativo no celular e sem depender de internet.
+Aplicação web de **baixa latência** para espelhamento e controle total de aparelhos **Android (7 a 17)** diretamente pelo navegador — funcionando **na nuvem via WebUSB (sem instalar nada)** ou **localmente via Wi-Fi / USB-C**.
 
-Construída com **Node.js**, **TypeScript**, **WebSockets binários**, **WebCodecs (H.264 por GPU)**, **Web Audio API (PCM 48 kHz estéreo)** e **`scrcpy-server v5.1`**.
+> **Acesse online (USB direto no Chrome/Edge):** https://controle-remoto-mu.vercel.app/
+
+Construída com **Node.js**, **TypeScript**, **WebUSB (`@yume-chan/adb`)**, **WebSockets binários**, **WebCodecs (H.264 por GPU)**, **Web Audio API (PCM 48 kHz estéreo)** e **`scrcpy-server v5.1`**.
 
 ---
 
@@ -32,10 +35,10 @@ Construída com **Node.js**, **TypeScript**, **WebSockets binários**, **WebCode
 
 - **Vídeo em tempo real acelerado por GPU:** captura H.264 por hardware no aparelho e decodificação nativa via `VideoDecoder` (WebCodecs) no navegador, com perfis de **120 fps**, **60 fps** e **Original**.
 - **Áudio estéreo sincronizado:** transmissão PCM 16-bit 48 kHz estéreo com controle de volume independente no navegador e opção `audio_dup` para manter ou silenciar o alto-falante físico do aparelho.
-- **Pareamento sem cabo de 3 formas:**
-  - **QR Code nativo** do Android (*Depuração por Wi-Fi*) com descoberta automática via mDNS (`adb mdns services` + Bonjour).
-  - **Detecção automática de código de 6 dígitos** (sem precisar digitar IP ou porta).
-  - **Cabo USB-C plug-and-play** com conversão em 1 clique para modo Wi-Fi TCP/IP.
+- **Modo híbrido (WebUSB na nuvem + servidor local):**
+  - **USB direto no navegador (WebUSB):** funciona direto na URL hospedada (Chrome/Edge) sem instalar Node.js nem ADB no PC.
+  - **QR Code Wi-Fi (mDNS) e código de 6 dígitos automático:** pareamento sem cabo usando o servidor local.
+  - **Cabo USB-C plug-and-play:** conversão em 1 clique para modo Wi-Fi TCP/IP.
 - **Controle completo de entrada:** clique, arraste, scroll, zoom com pinça (`Ctrl + arrastar`), teclado físico com acentuação em português, área de transferência bidirecional (`Ctrl+C` / `Ctrl+V`) e modo **tela física apagada**.
 - **Transferência bidirecional de arquivos (PC ↔ Celular):** envio por seleção ou *Drag & Drop* direto para `/sdcard/Download/` (com atualização automática da Galeria) e download de arquivos recentes de `Download` e `Câmera`.
 - **100% offline:** depois do setup inicial, nenhum recurso externo ou acesso à internet é utilizado.
@@ -81,7 +84,16 @@ flowchart LR
 
 ---
 
-## Início rápido no VS Code
+## Como usar
+
+### Opção A — Direto no navegador via WebUSB (sem instalar nada)
+1. Abra **https://controle-remoto-mu.vercel.app/** no **Chrome** ou **Edge**.
+2. No Android, ative **Depuração USB** (*Configurações → Opções do desenvolvedor*).
+3. Conecte o cabo **USB-C**, clique em **Conectar por USB-C**, escolha o aparelho e toque em **Permitir** na tela do celular.
+
+*(No Windows, garanta que nenhum `adb.exe` local esteja aberto ocupando a porta USB.)*
+
+### Opção B — Servidor local no VS Code (Wi-Fi QR Code + 6 dígitos + USB)
 
 1. Abra a pasta do projeto no **VS Code** (`File → Open Folder`).
 2. Pressione **`F5`** (configuração *Iniciar Controle remoto (Produção)*) — o VS Code compila, inicia o servidor e abre **http://localhost:3000** automaticamente no navegador.
@@ -166,14 +178,17 @@ controle-remoto/
 │   ├── settings.json
 │   └── tasks.json
 ├── src/
-│   ├── client/              # Frontend TypeScript + Vite (WebCodecs, Web Audio, UI)
+│   ├── client/              # Frontend TypeScript + Vite (WebCodecs, Web Audio, WebUSB, UI)
 │   │   ├── index.html
+│   │   ├── public/
+│   │   │   └── scrcpy-server.bin # Binário scrcpy v5.1 enviado via WebUSB
 │   │   └── src/
 │   │       ├── audio.ts     # Player PCM 48 kHz estéreo via Web Audio API
 │   │       ├── decoder.ts   # Decodificador H.264 Annex-B via WebCodecs
 │   │       ├── keycodes.ts  # Mapeamento teclado físico -> Android KeyEvent
-│   │       ├── main.ts      # Controlador da interface, WebSocket e transferência
-│   │       └── styles.css   # Sistema visual escuro/claro
+│   │       ├── main.ts      # Controlador da interface, WebSocket, WebUSB e arquivos
+│   │       ├── styles.css   # Sistema visual escuro/claro
+│   │       └── webusb-scrcpy.ts # Motor ADB + scrcpy v5.1 direto no navegador
 │   ├── server/              # Backend Node.js + Express + WebSocket
 │   │   ├── adb.ts           # Wrapper ADB, mDNS, screenshots e transferência de arquivos
 │   │   ├── index.ts         # API REST, servidor estático e upgrade WebSocket
@@ -183,10 +198,12 @@ controle-remoto/
 │   │   └── security.ts      # CSP, CSRF, sessão HttpOnly, PIN LAN, validação e rate limit
 │   └── shared/
 │       └── protocol.ts      # Contratos de tipos compartilhados cliente/servidor
+├── docs/                    # Imagens de prévia e mapa mental vetorial SVG
 ├── tests/                   # Suíte Vitest (protocolo, API e segurança)
 ├── scripts/
 │   └── setup-tools.mjs      # Download automático de ADB e scrcpy-server v5.1
 ├── dist/                    # Artefatos compilados (dist/client e dist/server)
+├── vercel.json              # Configuração de deploy estático na Vercel
 ├── .editorconfig            # Padrão de indentação e encoding
 ├── .env.example             # Modelo de variáveis de ambiente
 ├── .prettierrc              # Formatação padronizada
