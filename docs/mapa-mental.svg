@@ -1,0 +1,149 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 680" width="1200" height="680" role="img" aria-label="Mapa mental do projeto Controle remoto">
+  <defs>
+    <style>
+      .sans { font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, sans-serif; }
+      .mono { font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+      .hub-title { font-size: 20px; font-weight: 700; fill: #F2EFE9; letter-spacing: -0.02em; }
+      .hub-sub { font-size: 11.5px; fill: #9A968E; }
+      .branch-idx { font-size: 11px; font-weight: 600; fill: #E86A2C; }
+      .branch-title { font-size: 14.5px; font-weight: 600; fill: #F2EFE9; }
+      .item-text { font-size: 12px; fill: #B5B0A6; }
+      .footer-text { font-size: 11px; fill: #6C6860; }
+    </style>
+  </defs>
+
+  <!-- Fundo carvão fosco quente -->
+  <rect width="1200" height="680" rx="18" fill="#131312" />
+  <rect x="0.75" y="0.75" width="1198.5" height="678.5" rx="17.25" fill="none" stroke="#262623" stroke-width="1.5" />
+
+  <!-- Cabeçalho discreto do diagrama -->
+  <circle cx="34" cy="34" r="4" fill="#E86A2C" />
+  <text x="48" y="38" class="mono footer-text">MAPA MENTAL · VISÃO GERAL DO SISTEMA</text>
+  <text x="1166" y="38" text-anchor="end" class="mono footer-text">controle-remoto</text>
+  <line x1="28" y1="54" x2="1172" y2="54" stroke="#22221F" stroke-width="1" />
+
+  <!-- Linhas conectoras Bézier (Esquerda) -->
+  <g fill="none" stroke="#34332E" stroke-width="1.6">
+    <!-- Centro -> 01 Conexão -->
+    <path d="M 488 320 C 425 320, 425 148, 368 148" />
+    <!-- Centro -> 02 Vídeo e Áudio -->
+    <path d="M 488 344 C 425 344, 425 344, 368 344" />
+    <!-- Centro -> 03 Controle -->
+    <path d="M 488 368 C 425 368, 425 540, 368 540" />
+
+    <!-- Centro -> 04 Transferência -->
+    <path d="M 712 320 C 775 320, 775 148, 832 148" />
+    <!-- Centro -> 05 Segurança -->
+    <path d="M 712 344 C 775 344, 775 344, 832 344" />
+    <!-- Centro -> 06 Fluxo VS Code -->
+    <path d="M 712 368 C 775 368, 775 540, 832 540" />
+  </g>
+
+  <!-- Pontos de conexão âmbar nos nós -->
+  <g fill="#E86A2C">
+    <circle cx="368" cy="148" r="3.5" />
+    <circle cx="368" cy="344" r="3.5" />
+    <circle cx="368" cy="540" r="3.5" />
+    <circle cx="832" cy="148" r="3.5" />
+    <circle cx="832" cy="344" r="3.5" />
+    <circle cx="832" cy="540" r="3.5" />
+  </g>
+
+  <!-- HUB CENTRAL -->
+  <g>
+    <rect x="488" y="294" width="224" height="100" rx="14" fill="#1A1A18" stroke="#E86A2C" stroke-width="1.5" />
+    <circle cx="514" cy="332" r="5" fill="#E86A2C" />
+    <text x="528" y="338" class="sans hub-title">Controle remoto</text>
+    <line x1="510" y1="354" x2="690" y2="354" stroke="#2A2A26" stroke-width="1" />
+    <text x="600" y="374" text-anchor="middle" class="mono hub-sub">Android 7–17 · WebCodecs · scrcpy</text>
+  </g>
+
+  <!-- 01 · CONEXÃO (Esquerda Topo) -->
+  <g transform="translate(48, 84)">
+    <rect width="312" height="128" rx="12" fill="#181816" stroke="#2A2A27" stroke-width="1.2" />
+    <text x="20" y="29" class="mono branch-idx">01</text>
+    <text x="44" y="29" class="sans branch-title">Conexão sem atrito</text>
+    <line x1="20" y1="42" x2="292" y2="42" stroke="#242421" stroke-width="1" />
+    <circle cx="24" cy="64" r="2.2" fill="#E86A2C" />
+    <text x="36" y="68" class="sans item-text">Pareamento por QR Code via mDNS</text>
+    <circle cx="24" cy="88" r="2.2" fill="#E86A2C" />
+    <text x="36" y="92" class="sans item-text">Detecção automática de código (6 dígitos)</text>
+    <circle cx="24" cy="112" r="2.2" fill="#E86A2C" />
+    <text x="36" y="116" class="sans item-text">USB-C plug-and-play · 100% offline</text>
+  </g>
+
+  <!-- 02 · VÍDEO E ÁUDIO (Esquerda Meio) -->
+  <g transform="translate(48, 280)">
+    <rect width="312" height="128" rx="12" fill="#181816" stroke="#2A2A27" stroke-width="1.2" />
+    <text x="20" y="29" class="mono branch-idx">02</text>
+    <text x="44" y="29" class="sans branch-title">Vídeo e áudio em tempo real</text>
+    <line x1="20" y1="42" x2="292" y2="42" stroke="#242421" stroke-width="1" />
+    <circle cx="24" cy="64" r="2.2" fill="#E86A2C" />
+    <text x="36" y="68" class="sans item-text">H.264 por GPU via WebCodecs (120 / 60 fps)</text>
+    <circle cx="24" cy="88" r="2.2" fill="#E86A2C" />
+    <text x="36" y="92" class="sans item-text">Áudio PCM 48 kHz estéreo (Web Audio)</text>
+    <circle cx="24" cy="112" r="2.2" fill="#E86A2C" />
+    <text x="36" y="116" class="sans item-text">Modo audio_dup (PC + celular ou só PC)</text>
+  </g>
+
+  <!-- 03 · CONTROLE (Esquerda Base) -->
+  <g transform="translate(48, 476)">
+    <rect width="312" height="128" rx="12" fill="#181816" stroke="#2A2A27" stroke-width="1.2" />
+    <text x="20" y="29" class="mono branch-idx">03</text>
+    <text x="44" y="29" class="sans branch-title">Controle nativo completo</text>
+    <line x1="20" y1="42" x2="292" y2="42" stroke="#242421" stroke-width="1" />
+    <circle cx="24" cy="64" r="2.2" fill="#E86A2C" />
+    <text x="36" y="68" class="sans item-text">Toque, arraste, scroll e pinça (Ctrl + arrastar)</text>
+    <circle cx="24" cy="88" r="2.2" fill="#E86A2C" />
+    <text x="36" y="92" class="sans item-text">Teclado físico com acentuação em português</text>
+    <circle cx="24" cy="112" r="2.2" fill="#E86A2C" />
+    <text x="36" y="116" class="sans item-text">Modo tela física apagada (economia OLED)</text>
+  </g>
+
+  <!-- 04 · TRANSFERÊNCIA (Direita Topo) -->
+  <g transform="translate(840, 84)">
+    <rect width="312" height="128" rx="12" fill="#181816" stroke="#2A2A27" stroke-width="1.2" />
+    <text x="20" y="29" class="mono branch-idx">04</text>
+    <text x="44" y="29" class="sans branch-title">Transferência bidirecional</text>
+    <line x1="20" y1="42" x2="292" y2="42" stroke="#242421" stroke-width="1" />
+    <circle cx="24" cy="64" r="2.2" fill="#E86A2C" />
+    <text x="36" y="68" class="sans item-text">Área de transferência sincronizada (Ctrl+C/V)</text>
+    <circle cx="24" cy="88" r="2.2" fill="#E86A2C" />
+    <text x="36" y="92" class="sans item-text">Upload Drag &amp; Drop direto para Download</text>
+    <circle cx="24" cy="112" r="2.2" fill="#E86A2C" />
+    <text x="36" y="116" class="sans item-text">Download de arquivos de Download e Câmera</text>
+  </g>
+
+  <!-- 05 · SEGURANÇA (Direita Meio) -->
+  <g transform="translate(840, 280)">
+    <rect width="312" height="128" rx="12" fill="#181816" stroke="#2A2A27" stroke-width="1.2" />
+    <text x="20" y="29" class="mono branch-idx">05</text>
+    <text x="44" y="29" class="sans branch-title">Segurança endurecida</text>
+    <line x1="20" y1="42" x2="292" y2="42" stroke="#242421" stroke-width="1" />
+    <circle cx="24" cy="64" r="2.2" fill="#E86A2C" />
+    <text x="36" y="68" class="sans item-text">Cookie HttpOnly SameSite=Strict + PIN LAN</text>
+    <circle cx="24" cy="88" r="2.2" fill="#E86A2C" />
+    <text x="36" y="92" class="sans item-text">CSRF, Anti-CSWSH, CSP estrita e Rate Limit</text>
+    <circle cx="24" cy="112" r="2.2" fill="#E86A2C" />
+    <text x="36" y="116" class="sans item-text">Remoção segura e revogação de chaves ADB</text>
+  </g>
+
+  <!-- 06 · FLUXO VS CODE (Direita Base) -->
+  <g transform="translate(840, 476)">
+    <rect width="312" height="128" rx="12" fill="#181816" stroke="#2A2A27" stroke-width="1.2" />
+    <text x="20" y="29" class="mono branch-idx">06</text>
+    <text x="44" y="29" class="sans branch-title">Engenharia &amp; VS Code</text>
+    <line x1="20" y1="42" x2="292" y2="42" stroke="#242421" stroke-width="1" />
+    <circle cx="24" cy="64" r="2.2" fill="#E86A2C" />
+    <text x="36" y="68" class="sans item-text">F5 compila, sobe o servidor e abre o navegador</text>
+    <circle cx="24" cy="88" r="2.2" fill="#E86A2C" />
+    <text x="36" y="92" class="sans item-text">Arquitetura limpa em src/ e build único em dist/</text>
+    <circle cx="24" cy="112" r="2.2" fill="#E86A2C" />
+    <text x="36" y="116" class="sans item-text">17 testes automatizados (protocolo + segurança)</text>
+  </g>
+
+  <!-- Rodapé -->
+  <text x="600" y="652" text-anchor="middle" class="mono footer-text">
+    Sem aplicativo no celular · Sem dependência de internet · Código aberto (MIT)
+  </text>
+</svg>

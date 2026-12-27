@@ -24,35 +24,7 @@ Construída com **Node.js**, **TypeScript**, **WebSockets binários**, **WebCode
 
 ## Mapa mental do projeto
 
-```mermaid
-mindmap
-  root((Controle remoto))
-    Conexão
-      QR Code Wi-Fi (mDNS)
-      Código de 6 dígitos automático
-      Cabo USB-C plug-and-play
-      100% Offline (LAN / Hotspot / USB)
-    Vídeo e Áudio
-      H.264 Hardware Encoder
-      WebCodecs GPU (120 / 60 fps)
-      PCM 48 kHz Estéreo (Web Audio)
-      audio_dup (PC + Celular ou só PC)
-    Controle
-      Mouse, arraste e scroll
-      Zoom com pinça (Ctrl + arrastar)
-      Teclado físico com acentos
-      Modo tela física apagada
-    Transferência
-      Área de transferência (Ctrl+C / Ctrl+V)
-      Upload Drag & Drop (PC -> Download)
-      Download de arquivos (Download e Câmera)
-    Segurança
-      Cookie HttpOnly SameSite=Strict
-      PIN de 6 dígitos na rede local
-      CSRF + Anti-CSWSH (Origin)
-      CSP estrita + Rate Limiting
-      Remoção segura e revogação ADB
-```
+![Mapa mental do projeto Controle remoto](docs/mapa-mental.svg)
 
 ---
 
